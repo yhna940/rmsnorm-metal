@@ -10,6 +10,7 @@ The shader is embedded as a string and compiled by the OS at first use.
 
 import hashlib
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -69,9 +70,11 @@ def build(verbose: bool = False) -> Path:
 
 
 def load_kernel(verbose: bool = False):
+    """RMSNORM_BACKEND=local uses an existing ./build, e.g. from `kernel-builder build`."""
     from kernels import get_local_kernel
 
-    build(verbose)
+    if os.environ.get("RMSNORM_BACKEND") != "local":
+        build(verbose)
     return get_local_kernel(ROOT)
 
 
