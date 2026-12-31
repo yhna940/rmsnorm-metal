@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -22,7 +23,7 @@ SRC = [ROOT / "rmsnorm-metal" / "rmsnorm_metal.mm", ROOT / "torch-ext" / "torch_
 SHADER = ROOT / "rmsnorm-metal" / "rmsnorm.metal"
 
 
-def build(verbose: bool = False) -> Path:
+def build(verbose: bool = False, _compile_here: bool = False) -> Path:
     import torch
     from torch.utils.cpp_extension import load
 
@@ -36,6 +37,11 @@ def build(verbose: bool = False) -> Path:
     major, minor = torch.__version__.split(".")[:2]
     out = ROOT / "build" / f"torch{major}{minor}-metal-aarch64-darwin"
     if not (out / f"{name}.abi3.so").exists():
+        # cpp_extension.load() also loads what it built. Importing the copy in ./build after that
+        # would register the ops twice and abort, so compile in a separate process.
+        if not _compile_here:
+            subprocess.run([sys.executable, __file__, *(["-v"] if verbose else [])], check=True, stdout=sys.stderr)
+            return out
         gen = WORK / "gen"
         gen.mkdir(parents=True, exist_ok=True)
         (gen / "rmsnorm_metal_source.h").write_text(
@@ -79,4 +85,4 @@ def load_kernel(verbose: bool = False):
 
 
 if __name__ == "__main__":
-    print("built:", build(verbose="-v" in sys.argv))
+    print("built:", build(verbose="-v" in sys.argv, _compile_here=True))
