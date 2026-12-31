@@ -1,0 +1,79 @@
+"""Build the kernel from this checkout without Nix (macOS on Apple silicon, PyTorch,
+ninja and the Xcode command line tools). The output has the layout kernel-builder produces,
+build/<variant>/, so `kernels` can load it as a local repository:
+
+    python dev/build_local.py
+    kernels.get_local_kernel(Path("."), ...) / kernels.LocalLayerRepository(...)
+
+The shader is embedded as a string and compiled by the OS at first use.
+"""
+
+import hashlib
+import json
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WORK = ROOT / "dev" / "_build"
+PKG = ROOT / "torch-ext" / "rmsnorm_metal"
+SRC = [ROOT / "rmsnorm-metal" / "rmsnorm_metal.mm", ROOT / "torch-ext" / "torch_binding.cpp"]
+SHADER = ROOT / "rmsnorm-metal" / "rmsnorm.metal"
+
+
+def build(verbose: bool = False) -> Path:
+    import torch
+    from torch.utils.cpp_extension import load
+
+    # A new op namespace per source version, like kernel-builder's commit suffix.
+    h = hashlib.sha256()
+    for f in [*SRC, SHADER, ROOT / "torch-ext" / "torch_binding.h", Path(__file__)]:
+        h.update(f.read_bytes())
+    h.update(torch.__version__.encode())
+    name = f"_rmsnorm_metal_{h.hexdigest()[:7]}"
+
+    major, minor = torch.__version__.split(".")[:2]
+    out = ROOT / "build" / f"torch{major}{minor}-metal-aarch64-darwin"
+    if not (out / f"{name}.abi3.so").exists():
+        gen = WORK / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        (gen / "rmsnorm_metal_source.h").write_text(
+            f'#pragma once\nstatic const char *rmsnorm_metal_source = R"RMSN(\n{SHADER.read_text()}\n)RMSN";\n'
+        )
+        obj = WORK / name
+        obj.mkdir(exist_ok=True)
+        lib = load(
+            name=name,
+            sources=[str(s) for s in SRC],
+            extra_include_paths=[str(p) for p in (ROOT / "rmsnorm-metal", ROOT / "torch-ext", ROOT / "dev" / "include", gen)],
+            extra_cflags=["-O3", "-DMETAL_KERNEL", "-DRMSNORM_DEV_SOURCE"],
+            extra_ldflags=["-framework", "Metal", "-framework", "Foundation"],
+            build_directory=str(obj),
+            is_python_module=False,
+            verbose=verbose,
+        )
+        if out.exists():
+            shutil.rmtree(out)
+        out.mkdir(parents=True)
+        shutil.copy(lib or obj / f"{name}.so", out / f"{name}.abi3.so")
+    for f in PKG.glob("*.py"):
+        shutil.copy(f, out / f.name)
+    (out / "_ops.py").write_text(
+        f"import torch\nfrom . import {name}\n\nops = torch.ops.{name}\n\n\n"
+        f'def add_op_namespace_prefix(op_name: str):\n    return f"{name}::{{op_name}}"\n'
+    )
+    meta = dict(name="rmsnorm-metal", id=name, version=1, license="Apache-2.0", backend=dict(type="metal"))
+    meta.update({"python-depends": [], "kernel-depends": []})
+    (out / "metadata.json").write_text(json.dumps(meta, indent=2))
+    return out
+
+
+def load_kernel(verbose: bool = False):
+    from kernels import get_local_kernel
+
+    build(verbose)
+    return get_local_kernel(ROOT)
+
+
+if __name__ == "__main__":
+    print("built:", build(verbose="-v" in sys.argv))

@@ -1,0 +1,27 @@
+[general]
+name = "rmsnorm-metal"
+version = 1
+edition = 6
+license = "Apache-2.0"
+backends = ["metal"]
+
+[general.hub]
+repo-id = "yhna/rmsnorm-metal"
+
+[torch]
+src = [
+    "torch-ext/torch_binding.cpp",
+    "torch-ext/torch_binding.h",
+]
+
+[kernel.rmsnorm_metal]
+language = "cpp-metal"
+depends = ["torch"]
+include = [
+    "rmsnorm-metal",
+    "torch-ext",
+]
+src = [
+    "rmsnorm-metal/rmsnorm_metal.mm",
+    "rmsnorm-metal/rmsnorm.metal",
+]
