@@ -1,7 +1,7 @@
 """Micro benchmark: this kernel vs transformers' eager RMSNorm, torch.compile of it, and
 kernels-community/mlx-rmsnorm (forward only). Variants alternate within every round.
 
-    python dev/bench_micro.py --json micro.json
+    python dev/bench_micro.py --json bench/micro_torch216.json
 """
 import argparse, json, statistics as st, sys, time
 from pathlib import Path
