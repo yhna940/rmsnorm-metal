@@ -1,6 +1,6 @@
 [general]
 name = "rmsnorm-metal"
-version = 1
+version = 0
 edition = 6
 license = "Apache-2.0"
 backends = ["metal"]

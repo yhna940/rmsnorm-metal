@@ -69,7 +69,7 @@ def build(verbose: bool = False, _compile_here: bool = False) -> Path:
         f"import torch\nfrom . import {name}\n\nops = torch.ops.{name}\n\n\n"
         f'def add_op_namespace_prefix(op_name: str):\n    return f"{name}::{{op_name}}"\n'
     )
-    meta = dict(name="rmsnorm-metal", id=name, version=1, license="Apache-2.0", backend=dict(type="metal"))
+    meta = dict(name="rmsnorm-metal", id=name, version=0, license="Apache-2.0", backend=dict(type="metal"))
     meta.update({"python-depends": [], "kernel-depends": []})
     (out / "metadata.json").write_text(json.dumps(meta, indent=2))
     return out
