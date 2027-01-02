@@ -36,6 +36,14 @@ Time saved against the stock eager model (M4, torch 2.16, bf16):
 With the whole model under `torch.compile` there is no gain.
 [Why, and all other benchmarks](https://yhna940.github.io/rmsnorm-metal/benchmarks/).
 
+Part of a set of Mac kernels for models that transformers runs with CUDA-only kernels:
+[gated-delta-metal](https://github.com/yhna940/gated-delta-metal),
+[rmsnormgated-metal](https://github.com/yhna940/rmsnormgated-metal),
+[causal-conv1d-metal](https://github.com/yhna940/causal-conv1d-metal),
+[mamba2-scan-metal](https://github.com/yhna940/mamba2-scan-metal),
+[selective-scan-metal](https://github.com/yhna940/selective-scan-metal),
+[rotary-metal](https://github.com/yhna940/rotary-metal).
+
 ## License
 
 Apache-2.0
